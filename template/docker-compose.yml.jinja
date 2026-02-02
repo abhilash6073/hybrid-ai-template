@@ -1,0 +1,112 @@
+# {{ project_name }} - Docker Compose
+# Local development stack
+
+version: "3.8"
+
+services:
+{% if has_frontend %}
+  # ---------------------------------------------------------------------------
+  # Frontend (Next.js)
+  # ---------------------------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "{{ frontend_port }}:3000"
+    environment:
+      - NODE_ENV=development
+      - NEXT_PUBLIC_API_URL=http://localhost:{{ backend_port }}
+      - NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL}
+      - NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+{% if has_backend %}
+      - backend
+{% endif %}
+{% if database_provider == 'local-postgres' %}
+      - db
+{% endif %}
+    command: npm run dev
+{% endif %}
+
+{% if has_backend %}
+  # ---------------------------------------------------------------------------
+  # Backend (FastAPI)
+  # ---------------------------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "{{ backend_port }}:8000"
+    environment:
+      - ENVIRONMENT=development
+      - DEBUG=true
+      - DATABASE_URL=${DATABASE_URL}
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
+      - SUPABASE_SERVICE_KEY=${SUPABASE_SERVICE_KEY}
+{% if ai_provider == 'openai' or ai_provider == 'both' %}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+{% endif %}
+{% if ai_provider == 'anthropic' or ai_provider == 'both' %}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+{% endif %}
+    volumes:
+      - ./backend:/app
+    depends_on:
+{% if database_provider == 'local-postgres' %}
+      db:
+        condition: service_healthy
+{% endif %}
+    command: poetry run uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+{% endif %}
+
+{% if database_provider == 'local-postgres' %}
+  # ---------------------------------------------------------------------------
+  # Database (PostgreSQL + pgvector)
+  # ---------------------------------------------------------------------------
+  db:
+    image: pgvector/pgvector:pg16
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: {{ project_slug | replace('-', '_') }}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./supabase/migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ---------------------------------------------------------------------------
+  # Supabase Studio (Optional - for local DB management)
+  # ---------------------------------------------------------------------------
+  studio:
+    image: supabase/studio:latest
+    ports:
+      - "54323:3000"
+    environment:
+      SUPABASE_URL: http://localhost:8000
+      STUDIO_PG_META_URL: http://db:5432
+      POSTGRES_PASSWORD: postgres
+    depends_on:
+      - db
+{% endif %}
+
+{% if database_provider == 'local-postgres' %}
+volumes:
+  pgdata:
+{% endif %}
+
+networks:
+  default:
+    name: {{ project_slug }}-network

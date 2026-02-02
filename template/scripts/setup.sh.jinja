@@ -1,0 +1,183 @@
+#!/bin/bash
+# =============================================================================
+# {{ project_name }} - Setup Script
+# =============================================================================
+# One-command bootstrap for local development
+# Usage: ./scripts/setup.sh
+# =============================================================================
+
+set -e
+
+echo "🚀 Setting up {{ project_name }}..."
+echo ""
+
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m' # No Color
+
+# -----------------------------------------------------------------------------
+# Helper Functions
+# -----------------------------------------------------------------------------
+log_success() { echo -e "${GREEN}✓${NC} $1"; }
+log_warning() { echo -e "${YELLOW}⚠${NC} $1"; }
+log_error() { echo -e "${RED}✗${NC} $1"; }
+log_info() { echo -e "  $1"; }
+
+check_command() {
+    if command -v "$1" &> /dev/null; then
+        log_success "$1 is installed"
+        return 0
+    else
+        log_error "$1 is not installed"
+        return 1
+    fi
+}
+
+# -----------------------------------------------------------------------------
+# Check Prerequisites
+# -----------------------------------------------------------------------------
+echo "📋 Checking prerequisites..."
+echo ""
+
+MISSING_DEPS=0
+
+{% if has_frontend %}
+if ! check_command "node"; then
+    log_info "Install Node.js: https://nodejs.org/"
+    MISSING_DEPS=1
+fi
+
+if ! check_command "npm"; then
+    log_info "npm comes with Node.js"
+    MISSING_DEPS=1
+fi
+{% endif %}
+
+{% if has_backend %}
+if ! check_command "python3"; then
+    log_info "Install Python 3.11+: https://python.org/"
+    MISSING_DEPS=1
+fi
+
+if ! check_command "poetry"; then
+    log_info "Install Poetry: curl -sSL https://install.python-poetry.org | python3 -"
+    MISSING_DEPS=1
+fi
+{% endif %}
+
+if ! check_command "docker"; then
+    log_warning "Docker not found. Some features may not work."
+    log_info "Install Docker: https://docker.com/"
+fi
+
+if [ $MISSING_DEPS -eq 1 ]; then
+    echo ""
+    log_error "Please install missing dependencies and run this script again."
+    exit 1
+fi
+
+echo ""
+
+# -----------------------------------------------------------------------------
+# Environment Setup
+# -----------------------------------------------------------------------------
+echo "🔧 Setting up environment..."
+
+if [ ! -f ".env" ]; then
+    cp .env.example .env
+    log_success "Created .env from .env.example"
+    log_warning "Please edit .env with your API keys before running the app"
+else
+    log_info ".env already exists, skipping..."
+fi
+
+echo ""
+
+{% if has_frontend %}
+# -----------------------------------------------------------------------------
+# Frontend Setup
+# -----------------------------------------------------------------------------
+echo "🎨 Setting up frontend..."
+
+cd frontend
+
+if [ ! -d "node_modules" ]; then
+    npm install
+    log_success "Frontend dependencies installed"
+else
+    log_info "Frontend dependencies already installed"
+fi
+
+cd ..
+echo ""
+{% endif %}
+
+{% if has_backend %}
+# -----------------------------------------------------------------------------
+# Backend Setup
+# -----------------------------------------------------------------------------
+echo "🐍 Setting up backend..."
+
+cd backend
+
+poetry install
+log_success "Backend dependencies installed"
+
+cd ..
+echo ""
+{% endif %}
+
+{% if database_provider == 'local-postgres' %}
+# -----------------------------------------------------------------------------
+# Database Setup (Local Docker)
+# -----------------------------------------------------------------------------
+echo "🐘 Setting up local database..."
+
+if command -v docker &> /dev/null; then
+    docker compose up -d db
+    log_success "Local PostgreSQL started"
+    
+    # Wait for database to be ready
+    echo "  Waiting for database to be ready..."
+    sleep 5
+    
+    # Run migrations
+    log_info "Running migrations..."
+    cd backend
+    poetry run alembic upgrade head
+    cd ..
+    log_success "Migrations applied"
+else
+    log_warning "Docker not available. Please set up your database manually."
+fi
+
+echo ""
+{% endif %}
+
+# -----------------------------------------------------------------------------
+# Success!
+# -----------------------------------------------------------------------------
+echo "=============================================="
+echo ""
+log_success "{{ project_name }} is ready!"
+echo ""
+echo "  Start development servers:"
+echo ""
+{% if has_frontend %}
+echo "    Frontend:  cd frontend && npm run dev"
+echo "               → http://localhost:{{ frontend_port }}"
+echo ""
+{% endif %}
+{% if has_backend %}
+echo "    Backend:   cd backend && poetry run uvicorn main:app --reload"
+echo "               → http://localhost:{{ backend_port }}"
+echo "               → http://localhost:{{ backend_port }}/docs (API docs)"
+echo ""
+{% endif %}
+echo "  Or use Docker:"
+echo ""
+echo "    docker compose up -d"
+echo ""
+echo "=============================================="

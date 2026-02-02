@@ -1,0 +1,141 @@
+# {{ project_name }}
+
+{{ project_description }}
+
+## 🚀 Quick Start
+
+```bash
+# Run the setup script
+./scripts/setup.sh
+
+# Or manually:
+{% if has_frontend %}
+# Frontend
+cd frontend
+npm install
+npm run dev
+{% endif %}
+
+{% if has_backend %}
+# Backend
+cd backend
+poetry install
+poetry run uvicorn main:app --reload --port {{ backend_port }}
+{% endif %}
+```
+
+## 📁 Project Structure
+
+```
+{{ project_slug }}/
+{% if has_frontend %}├── frontend/          # Next.js 14.2 App Router
+│   ├── app/           # App directory (pages, layouts)
+│   ├── components/    # React components
+│   │   ├── ui/        # shadcn/ui components
+│   │   └── chatbot/   # Chatbot components
+│   ├── lib/           # Utilities and hooks
+│   └── public/        # Static assets
+{% endif %}{% if has_backend %}├── backend/           # FastAPI backend
+│   ├── routers/       # API route handlers
+│   ├── services/      # Business logic
+│   ├── models/        # Pydantic schemas
+│   └── tests/         # Test files
+{% endif %}├── supabase/          # Database migrations
+├── scripts/           # Helper scripts
+└── docker-compose.yml # Local development stack
+```
+
+## 🔧 Configuration
+
+### Environment Variables
+
+Copy `.env.example` to `.env` and configure:
+
+```bash
+cp .env.example .env
+```
+
+Key variables:
+{% if has_backend %}
+- `OPENAI_API_KEY` - OpenAI API key for LLM/embeddings
+{% if ai_provider == 'anthropic' or ai_provider == 'both' %}- `ANTHROPIC_API_KEY` - Anthropic API key for Claude{% endif %}
+- `SUPABASE_URL` - Supabase project URL
+- `SUPABASE_ANON_KEY` - Supabase anonymous key
+- `SUPABASE_SERVICE_KEY` - Supabase service role key
+{% endif %}
+{% if has_frontend %}
+- `NEXT_PUBLIC_SUPABASE_URL` - Supabase URL (public)
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` - Supabase anon key (public)
+- `NEXT_PUBLIC_API_URL` - Backend API URL
+{% endif %}
+
+## 🐳 Docker Development
+
+```bash
+# Start all services
+docker compose up -d
+
+# View logs
+docker compose logs -f
+
+# Stop all services
+docker compose down
+```
+
+Services:
+{% if has_frontend %}- Frontend: http://localhost:{{ frontend_port }}{% endif %}
+{% if has_backend %}- Backend API: http://localhost:{{ backend_port }}
+- API Docs: http://localhost:{{ backend_port }}/docs{% endif %}
+{% if database_provider == 'local-postgres' %}- Supabase Studio: http://localhost:54323{% endif %}
+
+{% if include_chatbot %}
+## 💬 Chatbot
+
+The chatbot component is available at the bottom-right corner of the page.
+
+Features:
+- Mobile-optimized (swipe to close on mobile)
+- Dark mode support
+- Streaming responses
+{% if include_rag %}- RAG-powered context-aware responses{% endif %}
+{% if include_i18n %}- Multi-language support{% endif %}
+{% endif %}
+
+{% if include_rag %}
+## 🔍 RAG Pipeline
+
+The RAG (Retrieval Augmented Generation) pipeline uses:
+- **Embeddings**: {{ embedding_model }} ({{ embedding_dimensions }} dimensions)
+- **Vector Store**: Supabase pgvector
+- **Search**: Cosine similarity with HNSW index
+
+To add documents:
+```python
+from services.rag import RAGService
+
+rag = RAGService()
+await rag.add_document(content="Your document content", metadata={"source": "manual"})
+```
+{% endif %}
+
+## 📦 Deployment
+
+{% if deployment_target == 'vercel-render' %}
+### Frontend (Vercel)
+```bash
+cd frontend
+vercel --prod
+```
+
+### Backend (Render)
+Push to GitHub and connect to Render. The `render.yaml` file is pre-configured.
+{% elif deployment_target == 'docker' %}
+### Docker Deployment
+```bash
+docker compose -f docker-compose.prod.yml up -d
+```
+{% endif %}
+
+## 📝 License
+
+MIT License - {{ author_name }} ({{ current_year }})

@@ -1,0 +1,220 @@
+# Hybrid AI Template - Copier Configuration
+# https://copier.readthedocs.io/
+
+_min_copier_version: "9.0.0"
+_subdirectory: "template"
+_skip_if_exists:
+  - ".env"
+
+# =============================================================================
+# PROJECT CONFIGURATION
+# =============================================================================
+
+project_name:
+  type: str
+  help: "Project name (lowercase, hyphens allowed)"
+  default: "my-ai-project"
+  validator: "{% if not project_name | regex_search('^[a-z][a-z0-9-]*$') %}Project name must be lowercase, start with a letter, and contain only letters, numbers, and hyphens{% endif %}"
+
+project_slug:
+  type: str
+  default: "{{ project_name | lower | replace(' ', '-') | replace('_', '-') }}"
+  when: false
+
+project_description:
+  type: str
+  help: "Brief project description"
+  default: "A hybrid AI-powered application"
+
+author_name:
+  type: str
+  help: "Author name"
+  default: "Developer"
+
+author_email:
+  type: str
+  help: "Author email"
+  default: "dev@example.com"
+  validator: "{% if not author_email | regex_search('^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\\.[a-zA-Z0-9-.]+$') %}Please enter a valid email address{% endif %}"
+
+# =============================================================================
+# ARCHITECTURE SELECTION
+# =============================================================================
+
+architecture:
+  type: str
+  help: |
+    Select your project architecture:
+    - fullstack: Complete frontend + backend + AI integration
+    - frontend: Next.js frontend only (expects external API)
+    - backend: FastAPI backend only (API server)
+    - ai-chatbot: Minimal fullstack focused on chatbot feature
+  choices:
+    "Full Stack (Frontend + Backend + AI)": "fullstack"
+    "Frontend Only (Next.js)": "frontend"
+    "Backend Only (FastAPI)": "backend"
+    "AI Chatbot (Minimal Fullstack)": "ai-chatbot"
+  default: "fullstack"
+
+# =============================================================================
+# PROJECT TYPE / DOMAIN
+# =============================================================================
+
+project_type:
+  type: str
+  help: |
+    Select your project domain for pre-configured features:
+    - generic: Clean slate with core features
+    - ecommerce: Products, orders, cart, Shopify hooks
+    - edtech: Courses, progress tracking, recommendations
+    - insurance: Claims, policies, compliance helpers
+  choices:
+    "Generic / Custom": "generic"
+    "E-commerce": "ecommerce"
+    "EdTech / Learning": "edtech"
+    "Insurance": "insurance"
+  default: "generic"
+
+# =============================================================================
+# FEATURE SELECTION
+# =============================================================================
+
+include_auth:
+  type: bool
+  help: "Include authentication (Supabase Auth)?"
+  default: true
+
+include_chatbot:
+  type: bool
+  help: "Include AI chatbot component?"
+  default: true
+  when: "{{ architecture in ['fullstack', 'ai-chatbot'] }}"
+
+include_rag:
+  type: bool
+  help: "Include RAG (Retrieval Augmented Generation) pipeline?"
+  default: true
+  when: "{{ architecture in ['fullstack', 'backend', 'ai-chatbot'] }}"
+
+include_i18n:
+  type: bool
+  help: "Include internationalization (i18n) support?"
+  default: false
+  when: "{{ architecture in ['fullstack', 'frontend', 'ai-chatbot'] }}"
+
+include_mobile_optimization:
+  type: bool
+  help: "Include mobile-first optimizations and PWA support?"
+  default: true
+  when: "{{ architecture in ['fullstack', 'frontend', 'ai-chatbot'] }}"
+
+# =============================================================================
+# AI PROVIDER CONFIGURATION
+# =============================================================================
+
+ai_provider:
+  type: str
+  help: "Primary AI/LLM provider"
+  choices:
+    "OpenAI (GPT-4, GPT-3.5)": "openai"
+    "Anthropic (Claude)": "anthropic"
+    "Both (Multi-provider)": "both"
+  default: "openai"
+  when: "{{ architecture in ['fullstack', 'backend', 'ai-chatbot'] }}"
+
+embedding_model:
+  type: str
+  help: "Embedding model for RAG"
+  choices:
+    "OpenAI text-embedding-3-small (1536 dim)": "text-embedding-3-small"
+    "OpenAI text-embedding-3-large (3072 dim)": "text-embedding-3-large"
+    "OpenAI text-embedding-ada-002 (1536 dim)": "text-embedding-ada-002"
+  default: "text-embedding-3-small"
+  when: "{{ include_rag }}"
+
+embedding_dimensions:
+  type: int
+  default: "{% if embedding_model == 'text-embedding-3-large' %}3072{% else %}1536{% endif %}"
+  when: false
+
+# =============================================================================
+# DEPLOYMENT CONFIGURATION
+# =============================================================================
+
+deployment_target:
+  type: str
+  help: "Primary deployment target"
+  choices:
+    "Vercel (Frontend) + Render (Backend)": "vercel-render"
+    "Docker (Self-hosted)": "docker"
+    "Docker Compose (Local Development)": "docker-compose"
+  default: "vercel-render"
+
+# =============================================================================
+# DATABASE CONFIGURATION
+# =============================================================================
+
+database_provider:
+  type: str
+  help: "Database provider"
+  choices:
+    "Supabase (Postgres + pgvector)": "supabase"
+    "Local Postgres + pgvector (Docker)": "local-postgres"
+  default: "supabase"
+
+# =============================================================================
+# I18N LOCALES
+# =============================================================================
+
+i18n_locales:
+  type: str
+  help: "Comma-separated list of locale codes (e.g., en,hi,ta,kn)"
+  default: "en,hi"
+  when: "{{ include_i18n }}"
+
+i18n_default_locale:
+  type: str
+  help: "Default locale"
+  default: "en"
+  when: "{{ include_i18n }}"
+
+# =============================================================================
+# PORT CONFIGURATION
+# =============================================================================
+
+frontend_port:
+  type: int
+  help: "Frontend development port"
+  default: 3000
+
+backend_port:
+  type: int
+  help: "Backend development port"
+  default: 8000
+
+# =============================================================================
+# COMPUTED VALUES (Internal use)
+# =============================================================================
+
+has_frontend:
+  type: bool
+  default: "{{ architecture in ['fullstack', 'frontend', 'ai-chatbot'] }}"
+  when: false
+
+has_backend:
+  type: bool
+  default: "{{ architecture in ['fullstack', 'backend', 'ai-chatbot'] }}"
+  when: false
+
+current_year:
+  type: str
+  default: "2024"
+  when: false
+
+# =============================================================================
+# TASKS (Post-generation hooks)
+# =============================================================================
+
+_tasks:
+  - "echo '✅ Project {{ project_name }} generated successfully!'"
+  - "echo '📁 Navigate to {{ project_slug }} and run ./scripts/setup.sh'"

@@ -1,0 +1,11 @@
+"""Routers package."""
+
+from . import health
+{% if include_chatbot or include_rag %}from . import chatbot{% endif %}
+{% if include_auth %}from . import auth{% endif %}
+
+__all__ = [
+    "health",
+{% if include_chatbot or include_rag %}    "chatbot",{% endif %}
+{% if include_auth %}    "auth",{% endif %}
+]

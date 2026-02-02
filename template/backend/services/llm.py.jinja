@@ -1,0 +1,114 @@
+"""LLM service for chat completion."""
+
+from typing import AsyncGenerator, List, Dict
+
+from config import settings
+
+{% if ai_provider == 'openai' or ai_provider == 'both' %}
+from openai import AsyncOpenAI
+{% endif %}
+{% if ai_provider == 'anthropic' or ai_provider == 'both' %}
+from anthropic import AsyncAnthropic
+{% endif %}
+
+
+class LLMService:
+    """LLM service supporting multiple providers."""
+
+    def __init__(self):
+        """Initialize LLM clients."""
+{% if ai_provider == 'openai' or ai_provider == 'both' %}
+        self.openai_client = AsyncOpenAI(api_key=settings.openai_api_key)
+{% endif %}
+{% if ai_provider == 'anthropic' or ai_provider == 'both' %}
+        self.anthropic_client = AsyncAnthropic(api_key=settings.anthropic_api_key)
+{% endif %}
+
+{% if ai_provider == 'openai' or ai_provider == 'both' %}
+    async def stream_chat_openai(
+        self,
+        messages: List[Dict[str, str]],
+        model: str = None,
+    ) -> AsyncGenerator[str, None]:
+        """Stream chat completion from OpenAI."""
+        model = model or settings.openai_model
+        
+        stream = await self.openai_client.chat.completions.create(
+            model=model,
+            messages=messages,
+            stream=True,
+            temperature=0.7,
+            max_tokens=2048,
+        )
+        
+        async for chunk in stream:
+            if chunk.choices[0].delta.content:
+                yield chunk.choices[0].delta.content
+{% endif %}
+
+{% if ai_provider == 'anthropic' or ai_provider == 'both' %}
+    async def stream_chat_anthropic(
+        self,
+        messages: List[Dict[str, str]],
+        model: str = None,
+    ) -> AsyncGenerator[str, None]:
+        """Stream chat completion from Anthropic."""
+        model = model or settings.anthropic_model
+        
+        # Convert OpenAI format to Anthropic format
+        system_message = ""
+        chat_messages = []
+        
+        for msg in messages:
+            if msg["role"] == "system":
+                system_message = msg["content"]
+            else:
+                chat_messages.append({
+                    "role": msg["role"],
+                    "content": msg["content"],
+                })
+        
+        async with self.anthropic_client.messages.stream(
+            model=model,
+            system=system_message,
+            messages=chat_messages,
+            max_tokens=2048,
+        ) as stream:
+            async for text in stream.text_stream:
+                yield text
+{% endif %}
+
+    async def stream_chat(
+        self,
+        messages: List[Dict[str, str]],
+        provider: str = None,
+    ) -> AsyncGenerator[str, None]:
+        """Stream chat completion from configured provider."""
+        provider = provider or "{{ ai_provider }}"
+        
+{% if ai_provider == 'openai' %}
+        async for chunk in self.stream_chat_openai(messages):
+            yield chunk
+{% elif ai_provider == 'anthropic' %}
+        async for chunk in self.stream_chat_anthropic(messages):
+            yield chunk
+{% else %}
+        # Default to OpenAI for 'both'
+        if provider == "anthropic":
+            async for chunk in self.stream_chat_anthropic(messages):
+                yield chunk
+        else:
+            async for chunk in self.stream_chat_openai(messages):
+                yield chunk
+{% endif %}
+
+    async def chat(
+        self,
+        messages: List[Dict[str, str]],
+        provider: str = None,
+    ) -> str:
+        """Get chat completion (non-streaming)."""
+        full_response = ""
+        async for chunk in self.stream_chat(messages, provider):
+            full_response += chunk
+        return full_response

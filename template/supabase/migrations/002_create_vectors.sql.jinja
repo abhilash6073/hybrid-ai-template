@@ -1,0 +1,56 @@
+-- =============================================================================
+-- Migration: 002_create_vectors
+-- Description: Create vector storage tables for RAG
+-- =============================================================================
+
+{% if include_rag %}
+-- =============================================================================
+-- Documents table with vector embeddings
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS public.documents (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    content TEXT NOT NULL,
+    metadata JSONB DEFAULT '{}',
+    embedding VECTOR({{ embedding_dimensions }}),
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Create HNSW index for fast similarity search
+CREATE INDEX IF NOT EXISTS documents_embedding_idx 
+ON public.documents 
+USING hnsw (embedding vector_cosine_ops)
+WITH (m = 16, ef_construction = 64);
+
+-- Index for metadata filtering
+CREATE INDEX IF NOT EXISTS documents_metadata_idx 
+ON public.documents 
+USING GIN (metadata);
+
+-- Index for created_at ordering
+CREATE INDEX IF NOT EXISTS documents_created_at_idx 
+ON public.documents (created_at DESC);
+
+-- Enable RLS
+ALTER TABLE public.documents ENABLE ROW LEVEL SECURITY;
+
+-- RLS policies (adjust based on your auth requirements)
+-- Public read access (for chatbot)
+CREATE POLICY "Documents are viewable by everyone" ON public.documents
+    FOR SELECT USING (true);
+
+-- Only service role can insert/update/delete
+CREATE POLICY "Service role can insert documents" ON public.documents
+    FOR INSERT WITH CHECK (auth.role() = 'service_role');
+
+CREATE POLICY "Service role can update documents" ON public.documents
+    FOR UPDATE USING (auth.role() = 'service_role');
+
+CREATE POLICY "Service role can delete documents" ON public.documents
+    FOR DELETE USING (auth.role() = 'service_role');
+
+-- Updated at trigger
+CREATE TRIGGER documents_updated_at
+    BEFORE UPDATE ON public.documents
+    FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+{% endif %}

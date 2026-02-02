@@ -1,0 +1,116 @@
+-- =============================================================================
+-- Migration: 003_create_functions
+-- Description: Create RPC functions for vector search and utilities
+-- =============================================================================
+
+{% if include_rag %}
+-- =============================================================================
+-- match_documents: Similarity search function
+-- =============================================================================
+CREATE OR REPLACE FUNCTION public.match_documents(
+    query_embedding VECTOR({{ embedding_dimensions }}),
+    match_count INT DEFAULT 5,
+    match_threshold FLOAT DEFAULT 0.7
+)
+RETURNS TABLE (
+    id UUID,
+    content TEXT,
+    metadata JSONB,
+    similarity FLOAT
+)
+LANGUAGE plpgsql
+STABLE
+AS $$
+BEGIN
+    RETURN QUERY
+    SELECT
+        d.id,
+        d.content,
+        d.metadata,
+        1 - (d.embedding <=> query_embedding) AS similarity
+    FROM public.documents d
+    WHERE 1 - (d.embedding <=> query_embedding) > match_threshold
+    ORDER BY d.embedding <=> query_embedding
+    LIMIT match_count;
+END;
+$$;
+
+-- Grant execute permission
+GRANT EXECUTE ON FUNCTION public.match_documents TO authenticated;
+GRANT EXECUTE ON FUNCTION public.match_documents TO service_role;
+
+-- =============================================================================
+-- search_documents: Full-text + vector hybrid search
+-- =============================================================================
+CREATE OR REPLACE FUNCTION public.search_documents(
+    query_text TEXT,
+    query_embedding VECTOR({{ embedding_dimensions }}),
+    match_count INT DEFAULT 5,
+    match_threshold FLOAT DEFAULT 0.5,
+    full_text_weight FLOAT DEFAULT 0.3,
+    vector_weight FLOAT DEFAULT 0.7
+)
+RETURNS TABLE (
+    id UUID,
+    content TEXT,
+    metadata JSONB,
+    similarity FLOAT,
+    full_text_rank FLOAT
+)
+LANGUAGE plpgsql
+STABLE
+AS $$
+BEGIN
+    RETURN QUERY
+    SELECT
+        d.id,
+        d.content,
+        d.metadata,
+        1 - (d.embedding <=> query_embedding) AS similarity,
+        ts_rank(to_tsvector('english', d.content), plainto_tsquery('english', query_text)) AS full_text_rank
+    FROM public.documents d
+    WHERE 1 - (d.embedding <=> query_embedding) > match_threshold
+    ORDER BY (
+        (1 - (d.embedding <=> query_embedding)) * vector_weight +
+        ts_rank(to_tsvector('english', d.content), plainto_tsquery('english', query_text)) * full_text_weight
+    ) DESC
+    LIMIT match_count;
+END;
+$$;
+
+-- Grant execute permission
+GRANT EXECUTE ON FUNCTION public.search_documents TO authenticated;
+GRANT EXECUTE ON FUNCTION public.search_documents TO service_role;
+{% endif %}
+
+-- =============================================================================
+-- Utility functions
+-- =============================================================================
+
+-- Get current user's profile
+{% if include_auth %}
+CREATE OR REPLACE FUNCTION public.get_current_user_profile()
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+AS $$
+DECLARE
+    profile_data JSONB;
+BEGIN
+    SELECT jsonb_build_object(
+        'id', p.id,
+        'email', p.email,
+        'name', p.name,
+        'avatar_url', p.avatar_url,
+        'created_at', p.created_at
+    ) INTO profile_data
+    FROM public.profiles p
+    WHERE p.id = auth.uid();
+    
+    RETURN COALESCE(profile_data, '{}'::JSONB);
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.get_current_user_profile TO authenticated;
+{% endif %}

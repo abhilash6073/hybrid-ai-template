@@ -1,0 +1,23 @@
+'use client';
+
+import { ThemeProvider } from 'next-themes';
+{% if include_chatbot %}import { ChatProvider } from '@/components/chatbot/ChatProvider';{% endif %}
+
+export function Providers({ children }: { children: React.ReactNode }) {
+  return (
+    <ThemeProvider
+      attribute="class"
+      defaultTheme="system"
+      enableSystem
+      disableTransitionOnChange
+    >
+      {% if include_chatbot %}
+      <ChatProvider>
+        {children}
+      </ChatProvider>
+      {% else %}
+      {children}
+      {% endif %}
+    </ThemeProvider>
+  );
+}

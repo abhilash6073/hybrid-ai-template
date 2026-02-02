@@ -1,0 +1,44 @@
+{
+  "name": "{{ project_slug }}",
+  "version": "0.1.0",
+  "private": true,
+  "description": "{{ project_description }}",
+  "author": "{{ author_name }} <{{ author_email }}>",
+  "scripts": {
+    "dev": "next dev --port {{ frontend_port }}",
+    "build": "next build",
+    "start": "next start --port {{ frontend_port }}",
+    "lint": "next lint",
+    "lint:fix": "next lint --fix",
+    "format": "prettier --write .",
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "next": "14.2.15",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "@supabase/supabase-js": "^2.45.4",
+    "@supabase/ssr": "^0.5.1",
+    "class-variance-authority": "^0.7.0",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^2.5.2",
+    "lucide-react": "^0.447.0"{% if include_i18n %},
+    "next-intl": "^3.20.0"{% endif %}{% if include_chatbot %},
+    "ai": "^3.4.7",
+    "zustand": "^4.5.5"{% endif %}
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "@types/react": "^18.3.10",
+    "@types/react-dom": "^18.3.0",
+    "typescript": "^5.6.2",
+    "tailwindcss": "^3.4.13",
+    "postcss": "^8.4.47",
+    "autoprefixer": "^10.4.20",
+    "eslint": "^8.57.1",
+    "eslint-config-next": "14.2.15",
+    "prettier": "^3.3.3",
+    "prettier-plugin-tailwindcss": "^0.6.8",
+    "tailwindcss-animate": "^1.0.7"
+  }
+}

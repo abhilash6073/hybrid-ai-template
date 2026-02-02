@@ -1,0 +1,11 @@
+"""Services package."""
+
+from .llm import LLMService
+{% if include_rag %}from .rag import RAGService
+from .embeddings import EmbeddingService{% endif %}
+
+__all__ = [
+    "LLMService",
+{% if include_rag %}    "RAGService",
+    "EmbeddingService",{% endif %}
+]

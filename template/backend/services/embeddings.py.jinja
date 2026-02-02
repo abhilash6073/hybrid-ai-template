@@ -1,0 +1,33 @@
+"""Embedding service for vector generation."""
+
+from typing import List
+
+from openai import AsyncOpenAI
+
+from config import settings
+
+
+class EmbeddingService:
+    """Service for generating embeddings."""
+
+    def __init__(self):
+        """Initialize embedding client."""
+        self.client = AsyncOpenAI(api_key=settings.openai_api_key)
+        self.model = settings.openai_embedding_model
+        self.dimensions = settings.embedding_dimensions
+
+    async def embed(self, text: str) -> List[float]:
+        """Generate embedding for a single text."""
+        response = await self.client.embeddings.create(
+            model=self.model,
+            input=text,
+        )
+        return response.data[0].embedding
+
+    async def embed_batch(self, texts: List[str]) -> List[List[float]]:
+        """Generate embeddings for multiple texts."""
+        response = await self.client.embeddings.create(
+            model=self.model,
+            input=texts,
+        )
+        return [item.embedding for item in response.data]

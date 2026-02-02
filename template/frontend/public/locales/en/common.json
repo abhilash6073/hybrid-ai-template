@@ -1,0 +1,19 @@
+{
+    "welcome": "Welcome!",
+    "chat": {
+        "title": "AI Assistant",
+        "placeholder": "Type a message...",
+        "send": "Send",
+        "loading": "Thinking...",
+        "error": "An error occurred. Please try again.",
+        "sources": "Sources"
+    },
+    "common": {
+        "loading": "Loading...",
+        "error": "Something went wrong",
+        "retry": "Try again",
+        "cancel": "Cancel",
+        "save": "Save",
+        "close": "Close"
+    }
+}

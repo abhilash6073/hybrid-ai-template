@@ -1,0 +1,69 @@
+"""
+{{ project_name }} Backend
+{{ project_description }}
+"""
+
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from config import settings
+from routers import health
+{% if include_chatbot or include_rag %}from routers import chatbot{% endif %}
+{% if include_auth %}from routers import auth{% endif %}
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan events."""
+    # Startup
+    print(f"🚀 Starting {{ project_name }} backend...")
+    yield
+    # Shutdown
+    print(f"👋 Shutting down {{ project_name }} backend...")
+
+
+app = FastAPI(
+    title="{{ project_name }}",
+    description="{{ project_description }}",
+    version="0.1.0",
+    lifespan=lifespan,
+    docs_url="/docs",
+    redoc_url="/redoc",
+)
+
+# CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Include routers
+app.include_router(health.router, tags=["Health"])
+{% if include_chatbot or include_rag %}app.include_router(chatbot.router, prefix="/api", tags=["Chat"]){% endif %}
+{% if include_auth %}app.include_router(auth.router, prefix="/api/auth", tags=["Authentication"]){% endif %}
+
+
+@app.get("/")
+async def root():
+    """Root endpoint."""
+    return {
+        "name": "{{ project_name }}",
+        "version": "0.1.0",
+        "status": "running",
+        "docs": "/docs",
+    }
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(
+        "main:app",
+        host="0.0.0.0",
+        port=settings.backend_port,
+        reload=settings.debug,
+    )
